@@ -1,9 +1,11 @@
 import Foundation
+import Observation
 
 /// Typed front door for the Fantex Socket.IO protocol. `WebSocketManager` deals
 /// in frames; `RealtimeClient` knows the application events, their JSON shapes
 /// and the `{ ok, error?, ... }` ack envelope.
 @MainActor
+@Observable
 final class RealtimeClient {
     let socket: WebSocketManager
 
