@@ -1,0 +1,19 @@
+# Dependencies / build output
+node_modules/
+backend/dist/
+backend/coverage/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs / OS
+*.log
+.DS_Store
+
+# Xcode
+ios/build/
+ios/DerivedData/
+*.xcuserstate
+xcuserdata/

@@ -1,0 +1,58 @@
+name: fantex
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: fantex-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fantex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fantex}
+      POSTGRES_DB: ${POSTGRES_DB:-fantex}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - fantex_pgdata:/var/lib/postgresql/data
+      # Applied automatically, in filename order, on first boot of an empty volume.
+      - ./supabase/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Probing the schema (not pg_isready, and not rows in a table) avoids
+      # reporting healthy while init scripts run, and stays true for an empty DB.
+      test:
+        - CMD-SHELL
+        - >-
+          psql -U $${POSTGRES_USER} -d $${POSTGRES_DB} -tAc
+          "select to_regclass('public.users') is not null" | grep -q t
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fantex-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-fantex}:${POSTGRES_PASSWORD:-fantex}@db:5432/${POSTGRES_DB:-fantex}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env (min 32 characters)}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_ISSUER: ${APPLE_ISSUER:-https://appleid.apple.com}
+      APPLE_JWKS_URL: ${APPLE_JWKS_URL:-https://appleid.apple.com/auth/keys}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  fantex_pgdata:
